@@ -32,8 +32,7 @@ covering the eight customer capability pillars:
 7. Observability & Auditability
 8. Model Feature Controls & API Flexibility
 
-See [architecture.md](architecture.md) for the component diagram and
-[demo-walkthrough.md](demo-walkthrough.md) for the presenter talk track.
+See [architecture.md](architecture.md) for the component diagram.
 
 ## Prerequisites
 
