@@ -1,0 +1,25 @@
+# Budget-style rate limit: 3 requests per minute per user.
+# Same descriptor shape as ratelimitconfig.yaml but tighter, framed as a
+# cost-control "budget" rather than an abuse-defence rate limit.
+#
+# For a token-count budget (tokens/min rather than requests/min), swap
+# the descriptor key + unit to the agentgateway token-metric descriptor
+# once the installed chart exposes it.
+apiVersion: ratelimit.solo.io/v1alpha1
+kind: RateLimitConfig
+metadata:
+  name: per-user-budget-3-per-min
+  namespace: agentgateway-system
+spec:
+  raw:
+    descriptors:
+      - key: user_id
+        rateLimit:
+          unit: MINUTE
+          requestsPerUnit: 3
+    rateLimits:
+      - actions:
+          - requestHeaders:
+              descriptorKey: user_id
+              headerName: x-user-id
+        type: REQUEST

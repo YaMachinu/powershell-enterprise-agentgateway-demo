@@ -1,0 +1,60 @@
+# Broader request/response transformation example on /chat.
+#
+# Request side:
+#   - Force temperature=0 on the body via `backend.ai.overrides`.
+#     `overrides` force-overwrites scalar fields regardless of what
+#     the app sends (vs. `defaults`, which only sets the field if
+#     absent). Platforms that need deterministic outputs for
+#     auditability use `overrides`.
+#
+# Response side:
+#   - Strip any `x-request-id` the upstream provider returns. Avoids
+#     leaking internal provider identifiers back to the client.
+#   - Add x-served-by so the client can see which gateway handled
+#     the request. (The demo script greps response headers for this,
+#     so it has to be on the response side, not request.add.)
+#
+# CRD reference (under spec.backend.ai):
+#   - defaults  [{field, value}]      set if absent
+#   - overrides [{field, value}]      force overwrite  ← what we use here
+#   - prompt    {prepend, append}     add system messages
+#
+# `defaults[].override: true` is NOT a valid field — there's no
+# override boolean on `defaults`. The mistake is to use `defaults`
+# when you actually want `overrides`. The CRD's strict-decoding
+# enforcer will reject `unknown field "spec.backend.ai.defaults[0].override"`.
+#
+# This complements policy-tool-disable.yaml, which does a narrower
+# CEL-based body rewrite. `backend.ai.overrides` is the structured
+# way to force scalar fields; CEL is the escape hatch for anything else.
+apiVersion: enterpriseagentgateway.solo.io/v1alpha1
+kind: EnterpriseAgentgatewayPolicy
+metadata:
+  name: chat-transformations
+  namespace: agentgateway-system
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: chat
+  backend:
+    ai:
+      overrides:
+        - field: temperature
+          value: 0
+  # `traffic.headerModifiers` is the Gateway-API-style header filter and
+  # runs on the LLM-protocol path; `traffic.transformation` is for the
+  # plain-HTTP path and didn't actually apply to /chat in our chart
+  # version (policy attaches successfully but headers don't materialize
+  # in the response). Verified live by tailing agentgateway-proxy logs:
+  # gen_ai.request.temperature flipped from 0.9 to 0 (so backend.ai.overrides
+  # works), but response headers were unchanged until we moved to
+  # headerModifiers.
+  traffic:
+    headerModifiers:
+      response:
+        add:
+          - name: x-served-by
+            value: enterprise-agentgateway
+        remove:
+          - x-request-id

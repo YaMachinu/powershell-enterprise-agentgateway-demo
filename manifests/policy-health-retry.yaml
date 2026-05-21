@@ -1,0 +1,46 @@
+# Two-policy failover setup (requires agentgateway v2.3.x — the
+# `unhealthyCondition` + `eviction` fields do not exist in v2.2.x CRDs).
+#
+# 1. `failover-health` (targets the multi-provider AgentgatewayBackend):
+#    when a response matches the CEL condition, the backend is evicted from
+#    its priority group for `duration`. When all providers in a group are
+#    evicted, the proxy routes to the next priority group automatically.
+#
+# 2. `failover-retry` (targets the /chat HTTPRoute): on upstream failures,
+#    retry up to 3x with a short backoff. Retries land on a different
+#    endpoint if the previous one was evicted.
+---
+apiVersion: enterpriseagentgateway.solo.io/v1alpha1
+kind: EnterpriseAgentgatewayPolicy
+metadata:
+  name: failover-health
+  namespace: agentgateway-system
+spec:
+  targetRefs:
+    - group: agentgateway.dev
+      kind: AgentgatewayBackend
+      name: multi-provider
+  backend:
+    health:
+      unhealthyCondition: "response.code >= 500 || response.code == 429 || response.code == 401"
+      eviction:
+        duration: 30s
+        consecutiveFailures: 1
+---
+apiVersion: enterpriseagentgateway.solo.io/v1alpha1
+kind: EnterpriseAgentgatewayPolicy
+metadata:
+  name: failover-retry
+  namespace: agentgateway-system
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: chat
+  traffic:
+    retry:
+      attempts: 3
+      backoff: 200ms
+      codes: [500, 502, 503, 504, 429, 401]
+    timeouts:
+      request: 30s

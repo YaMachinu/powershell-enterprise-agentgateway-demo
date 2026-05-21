@@ -1,0 +1,38 @@
+# Temporary variant used only by demo/routing-02-failover.sh.
+#
+# The primary (group 0) is pointed at the mock-llm at `/v1/error`, which
+# always returns HTTP 500 with an OpenAI-shaped error body. That's a *real*
+# upstream response (not a proxy-synthesized one), so the `failover-health`
+# policy's `unhealthyCondition: response.code >= 500` evaluates true and
+# evicts the provider from its priority group. The `failover-retry` policy
+# then retries the request; with group 0 fully evicted, the LB routes to
+# group 1 (the normal mock-llm on /v1/chat/completions) which returns 200.
+#
+# This file is applied briefly by 02-chat-failover.sh and replaced with the
+# normal agentgatewaybackend-multi.yaml on exit.
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayBackend
+metadata:
+  name: multi-provider
+  namespace: agentgateway-system
+spec:
+  ai:
+    groups:
+      - providers:
+          - name: openai-primary
+            host: mock-llm.agentgateway-demo.svc.cluster.local
+            port: 80
+            path: /v1/error
+            openai:
+              model: gpt-4o
+            policies:
+              auth:
+                secretRef:
+                  name: openai-secret
+      - providers:
+          - name: mock-failover
+            host: mock-llm.agentgateway-demo.svc.cluster.local
+            port: 80
+            path: /v1/chat/completions
+            openai:
+              model: mock-llm-1

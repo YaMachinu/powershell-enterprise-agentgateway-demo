@@ -1,0 +1,19 @@
+# Attaches the tighter per-user budget RateLimitConfig to /chat. Scopes
+# cost-control per user (via x-user-id header) rather than per-request
+# fair-use. Separate policy name from chat-ratelimit so both can be
+# demoed independently without name collisions.
+apiVersion: enterpriseagentgateway.solo.io/v1alpha1
+kind: EnterpriseAgentgatewayPolicy
+metadata:
+  name: chat-budget-limits
+  namespace: agentgateway-system
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: chat
+  traffic:
+    entRateLimit:
+      global:
+        rateLimitConfigRefs:
+          - name: per-user-budget-3-per-min

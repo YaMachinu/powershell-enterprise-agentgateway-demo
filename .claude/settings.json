@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(bd show *)",
+      "Bash(bd list *)",
+      "Bash(kubectl get *)",
+      "Bash(helm show *)",
+      "Bash(gt --help)"
+    ]
+  }
+}
